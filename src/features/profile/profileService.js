@@ -14,6 +14,7 @@ import {
 } from "firebase/firestore";
 import { db } from "../../lib/firebase";
 import { USERNAME_TAKEN_CODE } from "../../utils/errors";
+import { addMoodDaysToBatch } from "../emotionsIndex/moodHistoryService";
 
 // Returns the error used when another user already has the username.
 export function createUsernameTakenError() {
@@ -152,11 +153,15 @@ export async function saveBio(uid, bio) {
   await updateDoc(doc(db, "users", uid), { bio: bio.trim() });
 }
 
-// Saves the user's current mood. Takes the user's ID and one of the 6 user
-// mood keys.
-export async function saveMood(uid, moodKey) {
-  await updateDoc(doc(db, "users", uid), {
+// Saves the user's current mood. Takes the user's profile (before the change)
+// and one of the 6 user mood keys, or null for no mood. Today's mood is saved
+// in the mood history in the same step (for the Emotions Index).
+export async function saveMood(profile, moodKey) {
+  const batch = writeBatch(db);
+  batch.update(doc(db, "users", profile.uid), {
     mood: moodKey,
     moodUpdatedAt: serverTimestamp(),
   });
+  addMoodDaysToBatch(batch, profile, moodKey);
+  await batch.commit();
 }

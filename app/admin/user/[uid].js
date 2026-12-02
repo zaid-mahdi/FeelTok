@@ -1,5 +1,6 @@
 // Admin user page (/admin/user/[uid], Task 17), from its mockup: one user's
-// details with Block / Unblock, and all their posts with their comments.
+// details with Block / Unblock, their Emotions Index (Task 20), and all their
+// posts with their comments.
 // The admin can delete any post or comment, but can't edit them.
 import { router, useLocalSearchParams } from "expo-router";
 import { Image } from "expo-image";
@@ -16,6 +17,7 @@ import { fetchUserWithPosts, setUserBlocked } from "../../../src/features/admin/
 import useAdminData from "../../../src/features/admin/useAdminData";
 import { useAuth } from "../../../src/features/auth/AuthContext";
 import { deleteComment } from "../../../src/features/comments/commentService";
+import EmotionsIndexCard from "../../../src/features/emotionsIndex/EmotionsIndexCard";
 import { deletePost } from "../../../src/features/posts/postService";
 import { COLORS } from "../../../src/theme/colors";
 import { FONTS } from "../../../src/theme/fonts";
@@ -94,6 +96,12 @@ function UserPage() {
       <>
         <AdminUserCard uid={uid} profile={profile} canBlock={canBlock} onBlockPress={handleBlockPress} />
         <ErrorText message={actionErrorMessage} />
+        <EmotionsIndexCard
+          uid={uid}
+          profile={profile}
+          subtitle={`How @${profile.username} has felt lately`}
+          isWide
+        />
         <Text style={styles.postsTitle}>Posts ({userData.data.posts.length})</Text>
         {userData.data.posts.length === 0 && (
           <Text style={styles.empty}>@{profile.username} hasn't posted anything.</Text>

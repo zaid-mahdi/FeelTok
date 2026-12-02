@@ -20,6 +20,7 @@ import {
 import { auth, db } from "../../lib/firebase";
 import { WRONG_CURRENT_PASSWORD_CODE, createAppError } from "../../utils/errors";
 import { deleteComment } from "../comments/commentService";
+import { fetchAllMoodDayRefs } from "../emotionsIndex/moodHistoryService";
 import { fetchMyFriendshipIds, removeFriend } from "../friends/friendService";
 import { deleteMyInviteCodes } from "../friends/inviteCodeService";
 import { deletePost, fetchAllPostsByAuthor } from "../posts/postService";
@@ -158,9 +159,11 @@ export async function deleteAccount(profile, password) {
   for (const comment of await fetchAllMyComments(uid)) await deleteMyComment(comment);
   for (const reaction of await fetchAllMyReactions(uid)) await removeMyReaction(reaction, uid);
 
-  // 3. Their friendships (with the chat messages) and invite codes.
+  // 3. Their friendships (with the chat messages), invite codes and mood
+  // history (the Emotions Index).
   for (const friendshipId of await fetchMyFriendshipIds(uid)) await removeFriend(friendshipId);
   await deleteMyInviteCodes(uid);
+  await writeInBatches(await fetchAllMoodDayRefs(uid), (batch, ref) => batch.delete(ref));
 
   // 4. The profile photo, the username and the profile, together.
   const batch = writeBatch(db);

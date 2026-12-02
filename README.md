@@ -34,7 +34,7 @@ FeelTok is **one codebase** that runs in two places:
 **Accounts**
 - Sign up with a unique username, email and password; log in; stay logged in after closing the app.
 - Forgot password: a reset link is sent by email.
-- Account settings: change username, email (with a verification link) or password, log out, and delete the account (deletes everything: posts, comments, reactions, friends, chats, photo and login).
+- Account settings: change username, email (with a verification link) or password, log out, and delete the account (deletes everything: posts, comments, reactions, friends, chats, mood history, photo and login).
 
 **Posts and feed**
 - New post: pick one of the 6 post types, write up to 500 words, and add at most 1 photo. The post saves the mood you were in when you posted.
@@ -46,6 +46,8 @@ FeelTok is **one codebase** that runs in two places:
 **Profiles and moods**
 - My profile: photo, bio, current mood, post and friend counts, and my posts, filtered by post type.
 - Mood tab: pick your current mood, or set it to no mood. It shows on your avatar everywhere.
+- Emotions Index (on the Mood tab): how you have felt over the last 7 or 30 days: your top mood ("Mostly happy · 4 of 7 days this week · 57%"), a bar split by mood, and each mood's share and days. Only you and admins can see it.
+- Happiness Calendar (7-day view): the last 7 days as circles with that day's mood emoji, today ringed in purple.
 - Public profiles: open anyone's profile by tapping their name or avatar.
 
 **Friends and messaging**
@@ -56,7 +58,7 @@ FeelTok is **one codebase** that runs in two places:
 **Admin dashboard (web)**
 - Admin sign-in at `/admin`.
 - Dashboard: total users, total posts, blocked users, and the 10 newest posts with Delete.
-- Users table with search, and a page per user with all their posts and comments.
+- Users table with search, and a page per user with their Emotions Index and all their posts and comments.
 - Delete any post or comment. Block / unblock users: a blocked user is logged out at once and can't log in until unblocked. Admins can't be blocked.
 
 ## Out of scope
@@ -70,7 +72,6 @@ To keep FeelTok an MVP, these are **not** built:
 - Group chats, photos or voice in messages, unread counts, editing or deleting single messages: text chat between two friends covers the main need
 - A friends-only feed and private "friends-only" posts: all posts are public in the For You feed
 - Videos, or more than 1 picture per post: FeelTok is text-first, and photos are stored in the database without Firebase Storage
-- Mood history charts, Emotions Index, Happiness Calendar: FeelTok shows your current mood, which friends can see, instead
 - Notifications, including push notifications: they need a server (Cloud Functions, paid plan)
 - Group creation: too complex for an MVP; friends chat one to one
 - Generating share links: posts and profiles can already be opened by their routes (`/post/{postId}`, `/user/{userId}`)
@@ -116,6 +117,7 @@ If you change `.env`, or the app seems to run old code, restart with `npx expo s
    - **Single field** tab → Add exemption, **Collection group** scope, only **Ascending** enabled:
      - collection `comments`, field `authorId`
      - collection `reactions`, field `userId`
+   - The mood history (Emotions Index) needs no index: it sorts by its `day` field, which Firestore indexes by itself.
 
    Tip: if a screen shows an index error, the Expo terminal prints a link that creates the missing index in one click.
 
@@ -146,6 +148,7 @@ The code is organised **by feature**: each feature has its own folder with its s
 | `src/features/reactions/` | Reacting with moods and the reaction counts |
 | `src/features/comments/` | Comments: list item, input box, Firestore calls |
 | `src/features/profile/` | Profiles, avatars with mood rings, the current mood and mood picker |
+| `src/features/emotionsIndex/` | The daily mood history, the Emotions Index card and the Happiness Calendar |
 | `src/features/friends/` | Invite codes, adding and removing friends, the friend list |
 | `src/features/chat/` | Messaging between friends |
 | `src/features/settings/` | Account settings and deleting the account |

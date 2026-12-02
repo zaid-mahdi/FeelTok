@@ -324,6 +324,25 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/users/$(uid)).data.hasPhoto == true;
     }
 
+    // Mood history (Task 20, the Emotions Index and Happiness Calendar): one
+    // document per day, with the date as its ID ("2026-12-03") and in its day
+    // field (for sorting), holding the user's last mood of that day. Private:
+    // only the user and admins can read it (friends see only the current
+    // mood). Users who aren't blocked save only their own days, with a valid
+    // mood (or none) and the server's time, and can delete them (delete
+    // account).
+    match /moodHistory/{uid}/days/{day} {
+      allow get, list: if isCurrentUser(uid) || isAdmin();
+      allow create, update: if isCurrentUser(uid)
+        && isNotBlocked()
+        && day.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && hasExactly(request.resource.data, ['day', 'mood', 'updatedAt'])
+        && request.resource.data.day == day
+        && isValidMood(request.resource.data.mood)
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isCurrentUser(uid);
+    }
+
     // Returns the ID of the friendship between two users: their IDs sorted
     // and joined with "_" (the same as getFriendshipId in friendService.js).
     function friendshipIdOf(uidA, uidB) {

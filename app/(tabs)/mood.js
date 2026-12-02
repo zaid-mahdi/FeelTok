@@ -1,6 +1,6 @@
 // Mood tab, from the Mood mockup: my current mood (with "Set to no mood"),
-// the 6 moods to pick from, and a button that saves the picked one as my new
-// current mood.
+// the 6 moods to pick from, a button that saves the picked one as my new
+// current mood, and my Emotions Index (from its mockup) below.
 import { Redirect } from "expo-router";
 import { useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
@@ -9,6 +9,7 @@ import ErrorText from "../../src/components/ErrorText";
 import LoadingSpinner from "../../src/components/LoadingSpinner";
 import PrimaryButton from "../../src/components/PrimaryButton";
 import { useAuth } from "../../src/features/auth/AuthContext";
+import EmotionsIndexCard from "../../src/features/emotionsIndex/EmotionsIndexCard";
 import CurrentMood from "../../src/features/profile/CurrentMood";
 import MoodPicker from "../../src/features/profile/MoodPicker";
 import { saveMood } from "../../src/features/profile/profileService";
@@ -41,7 +42,7 @@ export default function MoodScreen() {
     setIsSaving(true);
     setErrorMessage(null);
     try {
-      await saveMood(user.uid, pickedMoodKey);
+      await saveMood(profile, pickedMoodKey);
       setPickedMoodKey(null);
     } catch (error) {
       setErrorMessage(friendlyError(error));
@@ -55,7 +56,7 @@ export default function MoodScreen() {
     setIsClearing(true);
     setErrorMessage(null);
     try {
-      await saveMood(user.uid, null);
+      await saveMood(profile, null);
       setPickedMoodKey(null);
     } catch (error) {
       setErrorMessage(friendlyError(error));
@@ -99,9 +100,6 @@ export default function MoodScreen() {
           selectedMoodKey={selectedMoodKey}
           onMoodPress={handleMoodPress}
         />
-      </ScrollView>
-
-      <View style={styles.footer}>
         <ErrorText message={errorMessage} />
         <PrimaryButton
           title={getButtonTitle(pickedMoodKey, currentMoodKey)}
@@ -110,7 +108,14 @@ export default function MoodScreen() {
           isDisabled={!hasNewMood}
           style={styles.button}
         />
-      </View>
+        <View style={styles.emotionsIndex}>
+          <EmotionsIndexCard
+            uid={user.uid}
+            profile={profile}
+            subtitle="How you've felt lately"
+          />
+        </View>
+      </ScrollView>
     </View>
   );
 }
@@ -147,6 +152,6 @@ const styles = StyleSheet.create({
     lineHeight: 24,
     color: COLORS.ink,
   },
-  footer: { paddingHorizontal: 16, paddingBottom: 16 },
-  button: { marginTop: 8 },
+  button: { marginTop: 16 },
+  emotionsIndex: { marginTop: 24, marginBottom: 8 },
 });

@@ -24,6 +24,7 @@ FeelTok is a small, text-first social app (an MVP made for a university course) 
 - Every user has a **current mood**: one of 6 moods (happy, sad, angry, love, surprised, funny), or no mood. It shows as a coloured ring and emoji on their avatar.
 - Every post has a **post type**: one of the 6 "Hi Six" (Love, Gratitude, Apology, Appreciation, Mindfulness, Thank you). A post also saves the mood its author was in when posting.
 - People **react** to posts with the 6 moods instead of a single "like".
+- The **Emotions Index** shows how a user has felt over the last 7 or 30 days, with the **Happiness Calendar** (the mood of each of the last 7 days).
 - Friends are added with **invite codes**, and friends can **chat**.
 - **Admins** manage users and posts in a web dashboard.
 
@@ -65,6 +66,7 @@ The code is organised **by feature**. Files in `app/` are the pages and stay thi
 | `src/features/reactions/` | Reacting to posts with a mood |
 | `src/features/comments/` | Comments on posts |
 | `src/features/profile/` | Profiles, avatars, profile photos, bio and moods |
+| `src/features/emotionsIndex/` | The mood history, the Emotions Index and the Happiness Calendar |
 | `src/features/friends/` | Invite codes, adding and removing friends, the friend list |
 | `src/features/chat/` | Messages between two friends |
 | `src/features/settings/` | Account settings and deleting the account |
@@ -80,7 +82,7 @@ The code is organised **by feature**. Files in `app/` are the pages and stay thi
 
 ## 4. Data model (Firestore)
 
-**Firebase Authentication** keeps each account's email and password; the email is never saved in Firestore. **Firestore** has 7 collections and 3 sub-collections:
+**Firebase Authentication** keeps each account's email and password; the email is never saved in Firestore. **Firestore** has 8 collections and 4 sub-collections:
 
 | Collection | Document ID | Fields |
 |---|---|---|
@@ -94,14 +96,15 @@ The code is organised **by feature**. Files in `app/` are the pages and stay thi
 | `inviteCodes` | The code itself (6 characters, no I, O, 0 or 1) | `ownerId`, `usedBy` (null until used), `usedAt`, `createdAt`. Each code works once |
 | `friendships` | The two user IDs, sorted and joined with "_" | `members` (the two IDs), `inviteCode` (the code that made it), `createdAt`. The ID makes a second friendship between the same two people impossible |
 | `friendships/{id}/messages` | A new random ID | `senderId`, `text` (up to 500 characters), `createdAt` |
+| `moodHistory/{uid}/days` | The date on the phone, like "2026-12-03" | `day` (the same date, so days can be sorted newest first), `mood` (the user's last mood of that day, or null), `updatedAt`. One document per day the mood changed. `moodHistory/{uid}` itself has no fields |
 
-**How moods are stored:** the current mood is `users.mood` (+ `moodUpdatedAt`). When a user posts, it is copied into `posts.authorMood` and never changes after that. Reactions are moods too: one document per user in `reactions`, and a count per mood in `posts.reactionCounts`. The total is the sum of the 6 counts (not stored).
+**How moods are stored:** the current mood is `users.mood` (+ `moodUpdatedAt`). When a user posts, it is copied into `posts.authorMood` and never changes after that. Reactions are moods too: one document per user in `reactions`, and a count per mood in `posts.reactionCounts`. The total is the sum of the 6 counts (not stored). Each mood change is also saved in `moodHistory/{uid}/days` (the last mood of that day), for the Emotions Index.
 
 **Copied fields:** to show feeds quickly, posts keep a copy of the author's username and photo flag (`authorUsername`, `authorHasPhoto`) and comments keep `authorUsername`. When a user changes their username or photo, the app updates these copies on all their posts and comments.
 
 **Photos:** without Firebase Storage, photos are made small on the phone, turned into base64 text and saved in `profileImages` or `postImages`, never inside the post or profile itself (a Firestore document can be at most 1 MB).
 
-**Several documents at once:** writes that touch more than one document use a **batch** (all or nothing) or a **transaction** (all or nothing, reading first): sign up (profile + username), changing the username, a post with its photo, a reaction with its count, a comment with its count, deleting a post with everything in it, using an invite code with the new friendship, removing a friend with the chat, and deleting an account.
+**Several documents at once:** writes that touch more than one document use a **batch** (all or nothing) or a **transaction** (all or nothing, reading first): sign up (profile + username), changing the username, a post with its photo, a reaction with its count, a comment with its count, deleting a post with everything in it, using an invite code with the new friendship, removing a friend with the chat, saving a mood with its day in the mood history, and deleting an account.
 
 **Live updates:** the app listens live only to the logged-in user's own profile (so a block or a mood change shows at once) and to the open chat. Everything else is loaded when a page opens and with pull to refresh.
 
@@ -122,6 +125,7 @@ The rules in `firestore.rules` protect the data: hiding a button in the app is n
 - **Delete post:** only their own, with its photo, comments and reactions (also other people's) in the same step.
 - **Friends:** make their own invite codes; use someone else's unused code only in the same step as the new friendship; read, list and delete only their own friendships.
 - **Chat:** only the two friends can read and send, only while they are friends.
+- **Mood history:** save only their own days (a date as the ID, the same date in `day`, a valid mood or none, the server's time). Only they and admins can read it; friends see only the current mood.
 - **Delete account:** delete their own profile, username, photo, codes and everything they made.
 
 **Blocked users** can still read, but can't post, react, comment, delete posts, make codes, add or remove friends, or send messages. The app also logs them out and refuses their login.
@@ -129,6 +133,7 @@ The rules in `firestore.rules` protect the data: hiding a button in the app is n
 **Admins** (`role` = "admin", set by hand in the console)
 - Can list and count all users, and block or unblock a user (only the `banned` field), but never themselves or another admin.
 - Can delete any post (with its photo, comments and reactions) and any comment (with the post's count).
+- Can read any user's mood history (the Emotions Index on the user page), but can't change it.
 - Can't edit posts, change anyone's role, or read private chats.
 
 ## 6. How each feature works
@@ -168,6 +173,13 @@ Each feature: what the user sees, then what happens in the code and in Firestore
 - **Mood tab:** shows the current mood and when it was set. Tapping a mood picks it; "Set as my mood" saves it (`saveMood`). "Set to no mood" clears it.
 - **Public profiles** (`app/user/[uid].js`): the same design, read-only, opened by tapping any name or avatar. Your own profile goes to the Profile tab.
 
+### Emotions Index and Happiness Calendar
+- **What the user sees:** at the bottom of the Mood tab, the "Emotions Index" card with a 7 days / 30 days switch: the mood with the most days ("Mostly happy", "4 of 7 days this week · 57%", or "No mood yet"), the Happiness Calendar (7 days only: a circle per day with that day's mood emoji, a grey "?" for no mood, Today with a purple ring), a bar split by mood, and the 6 moods with their share and days ("57% · 4d"), most days first. Admins see the same card on each user's page.
+- **Saving:** `saveMood` writes the profile and today's day in `moodHistory` in one batch (`addMoodDaysToBatch`). It also saves the old mood on the day it was set, so users from before this feature keep their old mood. A second change on the same day replaces the first: the last mood of the day counts.
+- **Each day's mood:** the mood saved that day, or else the last mood saved before it (a mood lasts until it is changed). Days before the first mood count as no mood. The current mood in the profile is used too, so a user who hasn't changed their mood since this feature was added still has an index.
+- **The numbers:** `useEmotionsIndex` loads the last 30 days once (`fetchMoodDays`: the days in the window plus the last day before it), and again after a mood change. `emotionsIndex.js` works out each day's mood and counts the days per mood. Percentages are out of all 7 or 30 days (team decision, as in the mockup), so they add up to less than 100% when some days have no mood. On a tie, the headline shows the mood felt most recently.
+- **Private:** only the user and admins can read the history. Delete account deletes it.
+
 ### Friends
 - **Invite codes:** "Invite" opens a sheet with your code. `getOrCreateInviteCode` shows your unused code or makes a new one (6 random characters, retrying if taken). Copy uses the clipboard; Share only has the look (team decision).
 - **Add friend:** `redeemInviteCode` runs one transaction: the code must exist, be unused, not be yours, and you must not already be friends; then it marks the code used and creates the friendship.
@@ -179,13 +191,13 @@ Each feature: what the user sees, then what happens in the code and in Firestore
 
 ### Account settings
 - One Save button for username, email and password. Email and password changes ask for the current password (`confirmCurrentPassword`). `changeUsername` swaps the username in a transaction and updates the copies on all posts and comments; `changeEmail` sends a verification link to the new address; `changePassword` sets the new one.
-- **Delete account:** after the password, `deleteAccount` deletes the user's posts (with photos, comments and reactions), their comments and reactions on other posts (fixing the counts), friendships and chats, invite codes, photo, username and profile, and finally the login account.
+- **Delete account:** after the password, `deleteAccount` deletes the user's posts (with photos, comments and reactions), their comments and reactions on other posts (fixing the counts), friendships and chats, invite codes, mood history, photo, username and profile, and finally the login account.
 
 ### Admin dashboard (web)
 - `/admin` shows the admin sign-in page, then the dashboard for admins (non-admins see a message). `AdminShell` draws the sidebar and header; `AdminOnly` sends non-admins away from the other admin pages.
 - **Dashboard:** `fetchAdminStats` counts users, posts and blocked users (Firestore counts, nothing downloaded); `fetchRecentPosts` loads the 10 newest posts, each with Delete.
 - **Users:** `fetchAllUsers` loads all users with their post counts; the search box filters the list.
-- **User page:** `fetchUserWithPosts` loads one user with their posts and comments. Delete post and Delete comment reuse `deletePost` and `deleteComment`. **Block / Unblock** calls `setUserBlocked`, which only changes `banned`.
+- **User page:** `fetchUserWithPosts` loads one user with their posts and comments, and the Emotions Index card (wide layout) shows how they have felt. Delete post and Delete comment reuse `deletePost` and `deleteComment`. **Block / Unblock** calls `setUserBlocked`, which only changes `banned`.
 
 ## 7. Code walkthrough
 
@@ -199,7 +211,7 @@ One line per file: what it contains and does.
 | `(tabs)/index.js` | Home: the For You feed and the "Posted!" message |
 | `(tabs)/friends.js` | Friend List: friends with moods, search, refresh, remove, and the Invite sheet |
 | `(tabs)/create.js` | Only sends someone who opens /create to the New post page |
-| `(tabs)/mood.js` | Mood tab: current mood, pick a mood, save or clear it |
+| `(tabs)/mood.js` | Mood tab: current mood, pick a mood, save or clear it, and the Emotions Index |
 | `(tabs)/profile.js` | My profile with my posts, Edit profile and Account settings |
 | `login.js`, `signup.js`, `forgot-password.js` | The auth pages: the designer's layout around each form |
 | `new-post.js` | The New post page (full screen) |
@@ -209,7 +221,7 @@ One line per file: what it contains and does.
 | `admin/_layout.js` | Web only: the mobile app has no admin pages |
 | `admin/index.js` | The admin sign-in page, or the dashboard for admins |
 | `admin/users.js` | The Users table with search |
-| `admin/user/[uid].js` | One user: Block / Unblock, their posts and comments with Delete |
+| `admin/user/[uid].js` | One user: Block / Unblock, their Emotions Index, their posts and comments with Delete |
 
 ### Auth (`src/features/auth/`)
 | File | What it does |
@@ -266,7 +278,7 @@ One line per file: what it contains and does.
 ### Profile and moods (`src/features/profile/`)
 | File | What it does |
 |---|---|
-| `profileService.js` | Profiles and usernames: `subscribeToProfile`, `fetchProfile(s)`, `isUsernameFree`, `createUserProfile`, `saveProfilePhoto`, `fetchProfilePhoto`, `saveBio`, `saveMood` |
+| `profileService.js` | Profiles and usernames: `subscribeToProfile`, `fetchProfile(s)`, `isUsernameFree`, `createUserProfile`, `saveProfilePhoto`, `fetchProfilePhoto`, `saveBio`, `saveMood` (with today's mood history) |
 | `useUserProfile.js` | Loads one user's profile (public profile, chat header) |
 | `useProfilePhoto.js` | Loads a profile photo once and shares it with all avatars of that user |
 | `useProfileStats.js` | Counts posts, reactions and (own profile) friends |
@@ -279,6 +291,19 @@ One line per file: what it contains and does.
 | `CurrentMood.js` | "Right now you're feeling" on the Mood tab, with "Set to no mood" |
 | `MoodPicker.js` | The grid of the 6 moods |
 | `MoodEmojiCircle.js` | A mood's emoji in a coloured circle |
+
+### Emotions Index (`src/features/emotionsIndex/`)
+| File | What it does |
+|---|---|
+| `moodHistoryService.js` | `addMoodDaysToBatch` (today and the old mood's day), `fetchMoodDays`, `fetchAllMoodDayRefs` |
+| `emotionsIndex.js` | The maths: `collectMoodChanges`, `findDailyMoods` (each day's mood), `summarizeMoods` (days and % per mood, the top mood) |
+| `useEmotionsIndex.js` | Loads the last 30 days of history, again after a mood change |
+| `EmotionsIndexCard.js` | The whole card: title, switch, headline, calendar, bar, mood rows (narrow or wide) |
+| `RangeSwitch.js` | The 7 days / 30 days switch |
+| `TopMoodBanner.js` | "Mostly happy · 4 of 7 days this week · 57%", or "No mood yet" |
+| `HappinessCalendar.js` | The last 7 days as mood circles, Today with a purple ring |
+| `MoodShareBar.js` | The bar split by each mood's share |
+| `MoodShareRow.js` | One mood: emoji, name, bar, "57% · 4d" |
 
 ### Friends (`src/features/friends/`)
 | File | What it does |
@@ -349,7 +374,7 @@ One line per file: what it contains and does.
 | `utils/errors.js` | `friendlyError`: turns Firebase errors into clear messages |
 | `utils/validation.js` | Limits and input checks (username, password, post, comment, code, message) |
 | `utils/images.js` | Pick a photo, resize, compress, turn into base64 |
-| `utils/time.js` | "2h", "Posted yesterday", message times, day labels, "12 Nov 2026" |
+| `utils/time.js` | "2h", "Posted yesterday", message times, day labels, "12 Nov 2026", day IDs ("2026-12-03") and weekdays |
 | `utils/text.js` | `pluralize`: "1 comment" / "3 comments" |
 | `utils/platform.js` | `isWeb`: phone or browser |
 
@@ -363,6 +388,7 @@ One line per file: what it contains and does.
    - Composite, collection `posts`: `authorId` Ascending + `postType` Ascending + `createdAt` Descending (the post type chips on profiles).
    - Single field exemption, collection group `comments`, field `authorId`, Ascending only (username change and delete account).
    - Single field exemption, collection group `reactions`, field `userId`, Ascending only (delete account).
+   - The mood history needs no index: it sorts by its `day` field, which Firestore indexes by itself.
 5. **Make an admin:** sign up in the app, then Firestore Database → Data → `users` → that user's ID → set `role` to `admin`. To undo, set it back to `user`.
 
 ## 9. Testing
@@ -377,9 +403,10 @@ The team ran the test cases for each task on their phones (Expo Go) and in the b
 3. React (switch and remove) and comment from two accounts; the counts stay right.
 4. Delete your own post and your own comment.
 5. Change your photo, bio and mood; open someone's profile.
-6. Add a friend with a code, see their mood, chat, and remove them.
-7. Change username, email and password; delete a test account.
-8. In the browser at `/admin`: delete a post and a comment, block a user (their phone logs out), unblock them.
+6. Change your mood on different days and check the Emotions Index and Happiness Calendar (7 and 30 days), also as an admin on the user page.
+7. Add a friend with a code, see their mood, chat, and remove them.
+8. Change username, email and password; delete a test account.
+9. In the browser at `/admin`: delete a post and a comment, block a user (their phone logs out), unblock them.
 
 ## 10. Limits and known issues
 
@@ -390,6 +417,7 @@ The team ran the test cases for each task on their phones (Expo Go) and in the b
 - **Friend list moods** update when the tab is opened or refreshed, not live.
 - **Admin Users table** loads all users at once and counts each user's posts; fine for a small number of users.
 - **Firebase's password reset page** can't be styled with the FeelTok design.
+- **Mood history** starts when this feature was added: older changes are lost, except the current mood. Days use the phone's date, so changing the phone's date or time zone can change which day a mood lands on. Users could write made-up days into their own history (only they and admins see it).
 
 ## 11. Task history
 
@@ -413,3 +441,4 @@ The team ran the test cases for each task on their phones (Expo Go) and in the b
 | 16 | Account settings and delete account; "Set to no mood"; "Posted 2h ago" |
 | 17 | Admin dashboard (web) and blocking users |
 | 18 | Final polish: clearer folders, clean-up, README, this documentation |
+| 20 | Emotions Index and Happiness Calendar (Mood tab and admin user page), with the daily mood history |

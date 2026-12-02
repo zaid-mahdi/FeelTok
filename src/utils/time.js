@@ -92,3 +92,26 @@ export function formatJoinedDate(timestamp) {
     .toDate()
     .toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
+
+// Takes a JavaScript date and returns its day on this phone's calendar as
+// "2026-12-03" (the ID of a day in the mood history).
+export function formatDayKey(date) {
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
+// Takes a number of days and returns the last days up to today, oldest first,
+// each as { key: "2026-12-03", date }.
+export function getLastDays(count) {
+  const today = new Date();
+  return Array.from({ length: count }, (_, index) => {
+    const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (count - 1 - index));
+    return { key: formatDayKey(date), date };
+  });
+}
+
+// Takes a JavaScript date and returns its short weekday, like "Thu".
+export function formatWeekday(date) {
+  return date.toLocaleDateString("en-GB", { weekday: "short" });
+}
