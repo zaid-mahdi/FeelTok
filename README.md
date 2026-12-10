@@ -102,6 +102,16 @@ To keep FeelTok an MVP, these are **not** built:
 
 If you change `.env`, or the app seems to run old code, restart with `npx expo start -c` (clears the cache).
 
+## Testing the security rules
+
+The Firestore security rules are tested automatically with the **Firebase Local Emulator**: a copy of Firestore that runs on your computer, so the tests never touch the real database. There are 133 tests in `tests/rules/`, grouped by feature (accounts, posts, reactions, comments, friends and chat, mood history, admins and blocked users). Each test checks that an action is allowed or refused, for example "a blocked user can't post" or "a friend can't read someone's mood history".
+
+**You need:** Java (JDK 21 or newer, for example [Eclipse Temurin](https://adoptium.net)), because the emulator runs on Java. Then run:
+```
+npm run test:rules
+```
+This starts the emulator with `firestore.rules`, runs every test, prints each result (✔ passed, ✖ failed) and the totals, and stops the emulator.
+
 ## Firebase setup
 
 1. **Create a project:** go to the [Firebase console](https://console.firebase.google.com) → **Add project**. The free Spark plan is enough.
@@ -161,6 +171,8 @@ The code is organised **by feature**: each feature has its own folder with its s
 | `assets/images/` | Logo, icons and app icons |
 | `firestore.rules` | Database security rules (pasted into the Firebase console) |
 | `firestore.indexes.json` | Record of the indexes made in the Firebase console |
+| `firebase.json` | Settings for the Firebase emulator used by the tests |
+| `tests/rules/` | Automated tests of the security rules (run with `npm run test:rules`) |
 | `documentation.md` | Full project documentation: data model, architecture, security rules, feature logic and a walkthrough of every file |
 
 ## License

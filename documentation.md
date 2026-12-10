@@ -79,6 +79,8 @@ The code is organised **by feature**. Files in `app/` are the pages and stay thi
 | `assets/images/` | Logo, icons, app icons |
 | `firestore.rules` | The database security rules (the source of truth, pasted into the console) |
 | `firestore.indexes.json` | A record of the indexes made in the console, each with a description |
+| `firebase.json` | Settings for the Firebase emulator used by the rules tests |
+| `tests/rules/` | The automated tests of the security rules |
 
 ## 4. Data model (Firestore)
 
@@ -397,6 +399,18 @@ One line per file: what it contains and does.
 
 The team ran the test cases for each task on their phones (Expo Go) and in the browser before the task was approved.
 
+**Automated security rules tests (Firebase Local Emulator).** The rules are also tested automatically: `npm run test:rules` starts the Firestore emulator (a local copy of Firestore, so the real database is never touched) with `firestore.rules`, runs the 133 tests in `tests/rules/` with Node's built-in test runner, prints each result and the totals, and stops the emulator. It needs Java (JDK 21 or newer). Before every test, the database is emptied and filled with the same test users: maya and leo (friends), sam (no friends), bob (blocked) and an admin. Each test does one action as one of them and checks that the rules allow or refuse it. The files:
+- `users.test.js`: sign up, profiles, usernames, profile photos, delete account.
+- `posts.test.js`: creating (type, text, mood, photo), editing (never allowed) and deleting posts.
+- `reactions.test.js`: reacting, switching and removing, with the counts always changing together.
+- `comments.test.js`: adding and deleting comments with the count; only admins delete other people's.
+- `friends.test.js`: invite codes, adding and removing friends, the private chat.
+- `moodHistory.test.js`: the private mood history of the Emotions Index.
+- `admin.test.js`: admins (list, count, block, delete) and blocked users.
+- `helpers.js`: starts the test database and writes the test users and documents.
+
+To check the tests really catch mistakes, two rules were broken on purpose (friends could read the mood history; users could change their own role): exactly the 3 related tests failed, and all passed again once the rules were restored.
+
 **Main test scenarios**
 1. Sign up, log out, log in, and reset a password.
 2. Make a text post and a photo post; see them on Home.
@@ -442,3 +456,4 @@ The team ran the test cases for each task on their phones (Expo Go) and in the b
 | 17 | Admin dashboard (web) and blocking users |
 | 18 | Final polish: clearer folders, clean-up, README, this documentation |
 | 20 | Emotions Index and Happiness Calendar (Mood tab and admin user page), with the daily mood history |
+| 21 | Automated security rules tests on the Firebase Local Emulator (`npm run test:rules`, 133 tests) |

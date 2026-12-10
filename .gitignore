@@ -47,3 +47,6 @@ example
 
 # Old version of the documentation, kept locally as a draft
 documentation-draft.md
+
+# Firebase emulator logs (from npm run test:rules)
+*-debug.log
