@@ -112,6 +112,13 @@ npm run test:rules
 ```
 This starts the emulator with `firestore.rules`, runs every test, prints each result (✔ passed, ✖ failed) and the totals, and stops the emulator.
 
+## Unit tests (Jest)
+
+The app's own logic is tested with **Jest** (through `jest-expo`): 47 tests in `tests/unit/` for the Emotions Index maths (each day's mood, the percentages, the top mood), the input checks (sign up, posts, invite codes, Account settings), the time texts ("Posted 2h ago", chat times, the mood history days) and the friendly error messages. They need no Firebase and no Java. Run:
+```
+npm test
+```
+
 ## Firebase setup
 
 1. **Create a project:** go to the [Firebase console](https://console.firebase.google.com) → **Add project**. The free Spark plan is enough.
@@ -173,6 +180,7 @@ The code is organised **by feature**: each feature has its own folder with its s
 | `firestore.indexes.json` | Record of the indexes made in the Firebase console |
 | `firebase.json` | Settings for the Firebase emulator used by the tests |
 | `tests/rules/` | Automated tests of the security rules (run with `npm run test:rules`) |
+| `tests/unit/` | Unit tests of the app's logic with Jest (run with `npm test`) |
 | `documentation.md` | Full project documentation: data model, architecture, security rules, feature logic and a walkthrough of every file |
 
 ## License

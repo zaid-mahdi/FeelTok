@@ -41,11 +41,20 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "lint": "expo lint",
-    "test:rules": "firebase emulators:exec --only firestore --project demo-feeltok \"node --test --test-reporter=spec --test-concurrency=1 tests/rules/*.test.js\""
+    "test:rules": "firebase emulators:exec --only firestore --project demo-feeltok \"node --test --test-reporter=spec --test-concurrency=1 tests/rules/*.test.js\"",
+    "test": "jest --verbose --reporters=default"
   },
   "private": true,
   "devDependencies": {
     "@firebase/rules-unit-testing": "^6.0.0",
-    "firebase-tools": "^15.39.0"
+    "firebase-tools": "^15.39.0",
+    "jest": "~30.5.2",
+    "jest-expo": "~58.0.16"
+  },
+  "jest": {
+    "preset": "jest-expo",
+    "testMatch": [
+      "<rootDir>/tests/unit/**/*.test.js"
+    ]
   }
 }

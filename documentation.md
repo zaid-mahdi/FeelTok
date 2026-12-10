@@ -81,6 +81,7 @@ The code is organised **by feature**. Files in `app/` are the pages and stay thi
 | `firestore.indexes.json` | A record of the indexes made in the console, each with a description |
 | `firebase.json` | Settings for the Firebase emulator used by the rules tests |
 | `tests/rules/` | The automated tests of the security rules |
+| `tests/unit/` | The unit tests of the app's logic (Jest) |
 
 ## 4. Data model (Firestore)
 
@@ -411,6 +412,14 @@ The team ran the test cases for each task on their phones (Expo Go) and in the b
 
 To check the tests really catch mistakes, two rules were broken on purpose (friends could read the mood history; users could change their own role): exactly the 3 related tests failed, and all passed again once the rules were restored.
 
+**Unit tests (Jest).** The app's own logic is tested with Jest (through `jest-expo`, Expo's Jest setup): `npm test` runs the 47 tests in `tests/unit/` in about a second, with no Firebase and no Java. Each test calls a function with an input and checks its result. The files:
+- `emotionsIndex.test.js`: each day's mood (a mood lasts until it changes, "Set to no mood"), users from before the Emotions Index, the mockup week (Mostly happy, 4 of 7 days, 57%), ties, no-mood days, "No mood yet".
+- `validation.test.js`: login, sign up (username, password), posts (type, text, 500 words), invite codes, Account settings.
+- `time.test.js`: "Posted 2h ago", "Updated 2 hours ago", chat times and day labels, the mood history day keys and the last 7 / 30 days.
+- `errors.test.js`: friendly error messages for Firebase and app errors.
+
+The same check was done: breaking the tie rule on purpose (older mood wins) made exactly the tie test fail.
+
 **Main test scenarios**
 1. Sign up, log out, log in, and reset a password.
 2. Make a text post and a photo post; see them on Home.
@@ -457,3 +466,4 @@ To check the tests really catch mistakes, two rules were broken on purpose (frie
 | 18 | Final polish: clearer folders, clean-up, README, this documentation |
 | 20 | Emotions Index and Happiness Calendar (Mood tab and admin user page), with the daily mood history |
 | 21 | Automated security rules tests on the Firebase Local Emulator (`npm run test:rules`, 133 tests) |
+| 22 | Unit tests of the app's logic with Jest (`npm test`, 47 tests) |
